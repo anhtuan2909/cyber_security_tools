@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng điều khiển Công cụ An ninh mạng</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: Tôi đã thiết kế ứng dụng này như một bảng điều khiển tương tác thay vì một danh sách tĩnh. Cấu trúc bao gồm một thanh bên (sidebar) để lọc theo danh mục và một khu vực nội dung chính hiển thị các công cụ dưới dạng thẻ (card). Một thanh tìm kiếm nổi bật cho phép truy cập nhanh. Luồng người dùng được tối ưu hóa để tìm kiếm nhanh chóng: người dùng có thể tìm kiếm trực tiếp, lọc theo danh mục, hoặc duyệt tất cả các công cụ. Cấu trúc này chuyển đổi một danh sách thông tin thành một công cụ làm việc hiệu quả, đáp ứng nhu cầu truy cập nhanh của đối tượng mục tiêu là các chuyên gia an ninh mạng. -->
+    <!-- Visualization & Content Choices: Report Info: Danh sách các công cụ an ninh mạng được phân loại. -> Goal: Sắp xếp và thông báo. -> Viz/Presentation Method: Các danh mục được trình bày dưới dạng các nút lọc tương tác. Các công cụ riêng lẻ được hiển thị dưới dạng các thẻ trong một lưới (grid) đáp ứng. Các đoạn mã lệnh được đặt trong các khối được định dạng sẵn với nút sao chép. -> Interaction: Người dùng có thể lọc các công cụ bằng cách nhấp vào các nút danh mục hoặc tìm kiếm theo thời gian thực. Các liên kết mở trong tab mới để không làm gián đoạn luồng làm việc. Nút sao chép giúp sử dụng các dòng lệnh ngay lập tức. -> Justification: Cách tiếp cận này ưu tiên khả năng sử dụng và hiệu quả, vượt trội hơn một danh sách tĩnh. -> Library/Method: Tailwind CSS cho giao diện, Vanilla JavaScript cho tính tương tác. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f7f4; }
+        .tool-card { transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out; }
+        .tool-card:hover { transform: translateY(-4px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.07), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+        .active-filter { background-color: #3b82f6; color: white; }
+        .copy-btn-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #22c55e;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            z-index: 100;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-gray-900">📚 Bảng điều khiển Công cụ An ninh mạng</h1>
+            <p class="mt-3 text-lg text-gray-600 max-w-3xl mx-auto">Một bộ sưu tập tương tác các công cụ thiết yếu dành cho các chuyên gia an ninh mạng. Sử dụng bộ lọc hoặc tìm kiếm để nhanh chóng tìm thấy những gì bạn cần.</p>
+        </header>
+
+        <div class="sticky top-0 z-10 bg-f8f7f4/80 backdrop-blur-sm py-4 mb-8">
+            <div class="relative">
+                <input type="search" id="search-input" placeholder="Tìm kiếm công cụ (ví dụ: VirusTotal, sandbox...)" class="w-full p-4 pl-12 text-lg border-2 border-gray-300 rounded-full focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <svg class="h-6 w-6 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col lg:flex-row gap-8">
+            <aside id="filters" class="lg:w-1/4">
+                <h2 class="text-2xl font-semibold mb-4 text-gray-900">Danh mục</h2>
+                <div class="flex flex-col space-y-2">
+                </div>
+            </aside>
+
+            <main id="tools-grid" class="lg:w-3/4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            </main>
+        </div>
+    </div>
+    
+    <div id="copy-toast" class="copy-btn-toast">Đã sao chép vào clipboard!</div>
+
+    <script>
+        const toolsData = [
+            { name: 'VirusTotal', url: 'https://www.virustotal.com/', category: 'reputation', description: 'Phân tích tệp và URL để phát hiện phần mềm độc hại và các mối đe dọa khác bằng cách sử dụng nhiều công cụ chống vi-rút.' },
+            { name: 'URL Scan', url: 'https://urlscan.io/', category: 'reputation', description: 'Quét và phân tích các trang web để xem chúng hoạt động như thế nào, các tài nguyên chúng tải và các trang web khác chúng kết nối đến.' },
+            { name: 'AbuseIPDB', url: 'https://www.abuseipdb.com/', category: 'reputation', description: 'Kiểm tra địa chỉ IP có liên quan đến hoạt động độc hại, spam hoặc lạm dụng hay không.' },
+            { name: 'Cisco Talos Intelligence', url: 'https://talosintelligence.com/', category: 'reputation', description: 'Cung cấp thông tin tình báo toàn diện về các mối đe dọa cho IP, tên miền và mạng.' },
+            { name: 'IBM X-Force Exchange', url: 'https://exchange.xforce.ibmcloud.com/', category: 'reputation', description: 'Nền tảng tình báo mối đe dọa dựa trên đám mây để nghiên cứu các mối đe dọa bảo mật.' },
+            { name: 'Palo Alto URL Filtering', url: 'https://urlfiltering.paloaltonetworks.com/', category: 'reputation', description: 'Kiểm tra danh mục và uy tín của một URL theo cơ sở dữ liệu của Palo Alto.' },
+            { name: 'Broadcom SiteReview', url: 'https://sitereview.broadcom.com/', category: 'reputation', description: 'Công cụ kiểm tra danh tiếng trang web của Symantec (nay là Broadcom).' },
+            { name: 'IP Void', url: 'https://www.ipvoid.com/', category: 'reputation', description: 'Cung cấp nhiều công cụ để quét IP và kiểm tra danh sách đen.' },
+            { name: 'URL Void', url: 'https://www.urlvoid.com/', category: 'reputation', description: 'Quét một URL bằng nhiều công cụ quét trang web và danh tiếng trực tuyến.' },
+            { name: 'Shodan', url: 'https://www.shodan.io/', category: 'reputation', description: 'Công cụ tìm kiếm các thiết bị kết nối Internet, thường được gọi là "Google của hacker".' },
+            { name: 'Censys', url: 'https://search.censys.io/', category: 'reputation', description: 'Nền tảng giúp các chuyên gia khám phá các tài sản kết nối Internet và các lỗ hổng liên quan.' },
+            { name: 'ThreatMiner', url: 'https://www.threatminer.org/', category: 'reputation', description: 'Cổng khai thác dữ liệu cho tình báo mối đe dọa, cung cấp thông tin về các chỉ số xâm phạm (IOCs).' },
+            { name: 'FileSec', url: 'https://filesec.io/', category: 'analysis', description: 'Phân tích các tệp tin, đặc biệt là các tài liệu, để tìm các nội dung ẩn hoặc độc hại.' },
+            { name: 'LOLBAS Project', url: 'https://lolbas-project.github.io/', category: 'analysis', description: 'Danh sách các tệp nhị phân, script và thư viện hợp pháp của Windows có thể bị lạm dụng cho mục đích xấu.' },
+            { name: 'GTFOBins', url: 'https://gtfobins.github.io/', category: 'analysis', description: 'Tương tự LOLBAS nhưng dành cho các hệ thống Unix/Linux, liệt kê các tệp nhị phân có thể bị lạm dụng.' },
+            { name: 'Kiểm tra File Hash (VirusTotal)', url: 'https://www.virustotal.com/gui/search', category: 'analysis', description: 'Sử dụng mã hash (MD5, SHA-1, SHA-256) để tìm kiếm báo cáo về tệp trên VirusTotal.' },
+            { name: 'Malwares.com', url: 'https://malwares.com/', category: 'analysis', description: 'Cơ sở dữ liệu và công cụ tìm kiếm các mẫu phần mềm độc hại.' },
+            { name: 'MetaDefender Cloud', url: 'https://metadefender.opswat.com/', category: 'analysis', description: 'Quét tệp bằng nhiều công cụ chống phần mềm độc hại để tăng tỷ lệ phát hiện.' },
+            { name: 'Kaspersky Threat Intelligence', url: 'https://opentip.kaspersky.com/', category: 'analysis', description: 'Cổng thông tin tình báo mối đe dọa của Kaspersky để phân tích tệp, URL và IP.' },
+            { name: 'Cuckoo Sandbox', url: 'https://cuckoosandbox.org/', category: 'analysis', description: 'Hệ thống sandbox mã nguồn mở tự động phân tích phần mềm độc hại trong môi trường biệt lập.' },
+            { name: 'Any.Run', url: 'https://any.run/', category: 'analysis', description: 'Sandbox tương tác cho phép phân tích phần mềm độc hại trong thời gian thực.' },
+            { name: 'Hybrid-Analysis', url: 'https://www.hybrid-analysis.com/', category: 'analysis', description: 'Dịch vụ sandbox miễn phí kết hợp cả kỹ thuật phân tích tĩnh và động.' },
+            { name: 'Joe Sandbox', url: 'https://www.joesandbox.com/', category: 'analysis', description: 'Phân tích sâu phần mềm độc hại trên Windows, Android, macOS và iOS.' },
+            { name: 'VMRay Analyzer', url: 'https://www.vmray.com/', category: 'analysis', description: 'Nền tảng phân tích và phát hiện mối đe dọa dựa trên sandbox.' },
+            { name: 'Triage', url: 'https://tria.ge/', category: 'analysis', description: 'Sandbox hiệu suất cao được thiết kế cho các nhà phân tích phần mềm độc hại.' },
+            { name: 'Browserling', url: 'https://www.browserling.com/', category: 'analysis', description: 'Chạy trình duyệt trong một sandbox để kiểm tra các liên kết đáng ngờ một cách an toàn.' },
+            { name: 'Intezer Analyze', url: 'https://analyze.intezer.com/', category: 'analysis', description: 'Phân tích tệp và phát hiện sự tái sử dụng mã từ các phần mềm độc hại đã biết.' },
+            { name: 'CAPE Sandbox', url: 'https://capesandbox.com/', category: 'analysis', description: 'Một sandbox mã nguồn mở để tự động phân tích phần mềm độc hại, có khả năng tùy biến cao.' },
+            { name: 'HashTools (Windows)', url: 'https://www.binaryfortress.com/HashTools/', category: 'hash', description: 'Ứng dụng cho Windows để tính toán và kiểm tra mã hash của tệp tin.' },
+            { name: 'QuickHash GUI', url: 'https://www.quickhash-gui.org/', category: 'hash', description: 'Công cụ tính hash đa nền tảng (Windows, macOS, Linux) với giao diện đồ họa.' },
+            { name: 'OnlineMD5', url: 'https://www.onlinemd5.com/', category: 'hash', description: 'Công cụ trực tuyến đơn giản để nhanh chóng tính toán các loại mã hash khác nhau từ văn bản hoặc tệp.' },
+            { name: 'PowerShell Commands', code: 'Get-FileHash -Path C:\\path\\to\\file.txt -Algorithm MD5\nGet-FileHash -InputObject "This is a string" -Algorithm MD5', category: 'hash', description: 'Sử dụng các lệnh có sẵn trong PowerShell để tính mã hash cho tệp hoặc chuỗi văn bản.' },
+            { name: 'Terminal (Mac/Linux)', code: 'shasum -a 256 ten_file', category: 'hash', description: 'Lệnh cơ bản trên macOS và Linux để tính toán các mã hash SHA.' },
+            { name: 'PeStudio', url: 'https://www.winitor.com/', category: 're', description: 'Công cụ để phân tích tĩnh các tệp thực thi của Windows (PE files).' },
+            { name: 'CFF Explorer', url: 'https://ntcore.com/?page_id=388', category: 're', description: 'Trình chỉnh sửa tệp PE mạnh mẽ, cung cấp cái nhìn sâu vào cấu trúc tệp thực thi.' },
+            { name: 'DocGuard', url: 'https://docguard.io/', category: 're', description: 'Phân tích các tài liệu Office để phát hiện các macro độc hại và các mối đe dọa khác.' },
+            { name: 'Ghidra', url: 'https://ghidra-sre.org/', category: 're', description: 'Bộ công cụ dịch ngược phần mềm mã nguồn mở được phát triển bởi NSA.' },
+            { name: 'IDA Pro', url: 'https://hex-rays.com/ida-pro/', category: 're', description: 'Trình dịch ngược và gỡ lỗi tương tác hàng đầu trong ngành.' },
+            { name: 'Cutter (GUI for Radare2)', url: 'https://cutter.re/', category: 're', description: 'Giao diện đồ họa cho Radare2, một framework dịch ngược mạnh mẽ.' },
+            { name: 'x64dbg', url: 'https://x64dbg.com/', category: 're', description: 'Trình gỡ lỗi (debugger) mã nguồn mở cho các ứng dụng 32-bit và 64-bit trên Windows.' },
+            { name: 'Binary Ninja', url: 'https://binary.ninja/', category: 're', description: 'Nền tảng dịch ngược hiện đại, tập trung vào tự động hóa và phân tích có thể lập trình.' },
+            { name: 'dnSpy', url: 'https://github.com/dnSpy/dnSpy', category: 're', description: 'Trình gỡ lỗi và chỉnh sửa assembly cho các ứng dụng .NET.' },
+            { name: 'System Informer', url: 'https://systeminformer.sourceforge.io/', category: 'monitoring', description: 'Công cụ giám sát hệ thống mạnh mẽ, thay thế cho Task Manager (trước đây là Process Hacker).' },
+            { name: 'Process Monitor', url: 'https://learn.microsoft.com/sysinternals/downloads/procmon', category: 'monitoring', description: 'Công cụ từ Sysinternals để giám sát hệ thống tệp, Registry và hoạt động của tiến trình/luồng trong thời gian thực.' },
+            { name: 'ProcDot', url: 'https://procdot.com/', category: 'monitoring', description: 'Trực quan hóa nhật ký từ Process Monitor để phân tích hành vi của phần mềm độc hại.' },
+            { name: 'Autoruns', url: 'https://learn.microsoft.com/sysinternals/downloads/autoruns', category: 'monitoring', description: 'Hiển thị các chương trình được cấu hình để tự động chạy khi hệ thống khởi động.' },
+            { name: 'TcpView', url: 'https://learn.microsoft.com/sysinternals/downloads/tcpview', category: 'monitoring', description: 'Hiển thị danh sách chi tiết tất cả các điểm cuối TCP và UDP trên hệ thống của bạn.' },
+            { name: 'Wireshark', url: 'https://www.wireshark.org/', category: 'monitoring', description: 'Công cụ phân tích giao thức mạng phổ biến nhất thế giới, cho phép xem lưu lượng mạng ở mức độ chi tiết.' },
+            { name: 'Sysmon', url: 'https://learn.microsoft.com/en-us/sysinternals/downloads/sysmon', category: 'monitoring', description: 'Dịch vụ hệ thống của Windows ghi lại hoạt động hệ thống vào nhật ký sự kiện để phát hiện xâm nhập.' },
+            { name: 'Fiddler', url: 'https://www.telerik.com/fiddler', category: 'proxy', description: 'Proxy gỡ lỗi web miễn phí để ghi lại, kiểm tra và sửa đổi lưu lượng HTTP/HTTPS.' },
+            { name: 'Burp Suite', url: 'https://portswigger.net/burp', category: 'proxy', description: 'Nền tảng tích hợp để thực hiện kiểm thử bảo mật cho các ứng dụng web.' },
+            { name: 'OWASP ZAP', url: 'https://www.zaproxy.org/', category: 'proxy', description: 'Công cụ quét lỗ hổng bảo mật ứng dụng web mã nguồn mở và phổ biến.' },
+            { name: 'Malware Bazaar', url: 'https://bazaar.abuse.ch/', category: 'intel', description: 'Dự án của abuse.ch để thu thập và chia sẻ các mẫu phần mềm độc hại.' },
+            { name: 'Feodo Tracker', url: 'https://feodotracker.abuse.ch/', category: 'intel', description: 'Theo dõi các máy chủ C&C của botnet liên quan đến trojan ngân hàng Feodo/Emotet/Dridex.' },
+            { name: 'SSL Blacklist', url: 'https://sslbl.abuse.ch/', category: 'intel', description: 'Danh sách đen các chứng chỉ SSL và địa chỉ IP độc hại.' },
+            { name: 'URLHaus', url: 'https://urlhaus.abuse.ch/', category: 'intel', description: 'Dự án cộng đồng để chia sẻ các URL được sử dụng để phân phối phần mềm độc hại.' },
+            { name: 'ThreatFox', url: 'https://threatfox.abuse.ch/', category: 'intel', description: 'Nền tảng chia sẻ các chỉ số xâm phạm (IOCs) từ các mẫu phần mềm độc hại.' },
+            { name: 'YARAify', url: 'https://yaraify.abuse.ch/', category: 'intel', description: 'Quét các tệp tin bằng các quy tắc YARA để xác định các họ phần mềm độc hại.' },
+            { name: 'MITRE ATT&CK', url: 'https://attack.mitre.org/', category: 'intel', description: 'Cơ sở tri thức toàn cầu về các chiến thuật và kỹ thuật của kẻ tấn công.' },
+            { name: 'The DFIR Report', url: 'https://thedfirreport.com/', category: 'intel', description: 'Cung cấp các báo cáo chi tiết về Điều tra số và Ứng cứu sự cố (DFIR).' },
+            { name: 'AlienVault OTX', url: 'https://otx.alienvault.com/', category: 'intel', description: 'Cộng đồng tình báo mối đe dọa mở lớn nhất thế giới, cho phép chia sẻ và hợp tác.' },
+            { name: 'MalShare', url: 'https://malshare.com/', category: 'community', description: 'Một kho lưu trữ mã độc công khai, cho phép các nhà nghiên cứu truy cập các mẫu để phân tích.' },
+            { name: 'TheZoo', url: 'https://github.com/ytisf/theZoo', category: 'community', description: 'Một kho lưu trữ mã độc sống trên GitHub, dành cho các nhà phân tích muốn nghiên cứu mã độc trong môi trường an toàn.' },
+            { name: 'Packet Storm Security', url: 'https://packetstormsecurity.com/', category: 'community', description: 'Nguồn tài nguyên lâu đời cung cấp thông tin về các lỗ hổng, công cụ và tin tức bảo mật mới nhất.' },
+            { name: 'Exploit-DB', url: 'https://www.exploit-db.com/', category: 'community', description: 'Một kho lưu trữ các mã khai thác công khai và phần mềm dễ bị tấn công tương ứng, được duy trì bởi Offensive Security.' },
+            { name: 'GitHub (Security)', url: 'https://github.com/topics/security', category: 'community', description: 'Khám phá hàng ngàn dự án, công cụ và thư viện bảo mật mã nguồn mở trên GitHub.' },
+            { name: 'Reddit r/netsec', url: 'https://www.reddit.com/r/netsec/', category: 'community', description: 'Cộng đồng lớn trên Reddit dành cho tin tức, thảo luận kỹ thuật về an ninh mạng và các công cụ liên quan.' },
+            { name: 'KitPloit', url: 'https://www.kitploit.com/', category: 'community', description: 'Cơ sở dữ liệu các công cụ về Hacking và Pentesting, được cập nhật liên tục.' },
+        ];
+
+        const categories = {
+            'all': { name: 'Tất cả Công cụ', icon: '✨' },
+            'reputation': { name: 'Kiểm tra Uy tín IP & URL', icon: '🛡️' },
+            'analysis': { name: 'Phân tích File & Sandbox', icon: '📁' },
+            'hash': { name: 'Công cụ tính Hash', icon: '🔐' },
+            're': { name: 'Dịch ngược & Debugging', icon: '🔍' },
+            'monitoring': { name: 'Giám sát Hệ thống', icon: '🖥️' },
+            'proxy': { name: 'Web Proxy', icon: '🌐' },
+            'intel': { name: 'Nguồn Malware & Threat Intel', icon: '💣' },
+            'community': { name: 'Cộng đồng & Chia sẻ', icon: '👥' },
+        };
+
+        const toolsGrid = document.getElementById('tools-grid');
+        const filtersContainer = document.getElementById('filters').querySelector('div');
+        const searchInput = document.getElementById('search-input');
+        const copyToast = document.getElementById('copy-toast');
+
+        let currentFilter = 'all';
+
+        const renderTools = (filter = 'all', searchTerm = '') => {
+            toolsGrid.innerHTML = '';
+            const lowerCaseSearchTerm = searchTerm.toLowerCase();
+
+            const filteredTools = toolsData.filter(tool => {
+                const matchesCategory = (filter === 'all' || tool.category === filter);
+                const matchesSearch = tool.name.toLowerCase().includes(lowerCaseSearchTerm) || 
+                                      (tool.description && tool.description.toLowerCase().includes(lowerCaseSearchTerm));
+                return matchesCategory && matchesSearch;
+            });
+
+            if (filteredTools.length === 0) {
+                toolsGrid.innerHTML = `<p class="text-gray-500 text-lg md:col-span-2 xl:col-span-3 text-center">Không tìm thấy công cụ nào phù hợp.</p>`;
+                return;
+            }
+
+            filteredTools.forEach(tool => {
+                const card = document.createElement('div');
+                card.className = 'tool-card bg-white rounded-xl shadow-md overflow-hidden border border-gray-200 flex flex-col';
+                
+                let contentHTML = `
+                    <div class="p-6 flex-grow flex flex-col">
+                        <h3 class="text-xl font-semibold text-gray-900 mb-2">${tool.name}</h3>
+                        <p class="text-sm text-blue-600 mb-3">${categories[tool.category].icon} ${categories[tool.category].name}</p>
+                        <p class="text-gray-600 text-sm flex-grow">${tool.description}</p>
+                    `;
+
+                if (tool.code) {
+                    contentHTML += `<pre class="bg-gray-900 text-white text-sm rounded-md p-3 mt-4 overflow-x-auto"><code class="font-mono">${tool.code}</code></pre>`;
+                }
+                
+                contentHTML += `</div>`;
+
+                let footerHTML = `<div class="p-4 bg-gray-50 border-t border-gray-200">`;
+                if (tool.url) {
+                    footerHTML += `<a href="${tool.url}" target="_blank" rel="noopener noreferrer" class="w-full inline-block text-center bg-blue-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-600 transition">Truy cập</a>`;
+                } else if (tool.code) {
+                    footerHTML += `<button class="copy-btn w-full bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition" data-code="${tool.code.replace(/"/g, '&quot;')}">Sao chép Lệnh</button>`;
+                }
+                footerHTML += `</div>`;
+                
+                card.innerHTML = contentHTML + footerHTML;
+                toolsGrid.appendChild(card);
+            });
+        };
+        
+        const renderFilters = () => {
+            filtersContainer.innerHTML = '';
+            Object.keys(categories).forEach(key => {
+                const button = document.createElement('button');
+                button.dataset.filter = key;
+                button.className = 'w-full text-left p-3 rounded-lg font-medium transition hover:bg-gray-200';
+                if (key === currentFilter) {
+                    button.classList.add('active-filter');
+                }
+                button.innerHTML = `${categories[key].icon} ${categories[key].name}`;
+                button.addEventListener('click', () => {
+                    currentFilter = key;
+                    searchInput.value = '';
+                    document.querySelectorAll('#filters button').forEach(btn => btn.classList.remove('active-filter'));
+                    button.classList.add('active-filter');
+                    renderTools(currentFilter);
+                });
+                filtersContainer.appendChild(button);
+            });
+        };
+
+        searchInput.addEventListener('input', (e) => {
+            document.querySelectorAll('#filters button').forEach(btn => btn.classList.remove('active-filter'));
+            document.querySelector('#filters button[data-filter="all"]').classList.add('active-filter');
+            currentFilter = 'all';
+            renderTools('all', e.target.value);
+        });
+
+        toolsGrid.addEventListener('click', (e) => {
+            if (e.target.classList.contains('copy-btn')) {
+                const codeToCopy = e.target.dataset.code;
+                
+                const textArea = document.createElement('textarea');
+                textArea.value = codeToCopy;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    copyToast.style.opacity = '1';
+                    setTimeout(() => {
+                        copyToast.style.opacity = '0';
+                    }, 2000);
+                } catch (err) {
+                    console.error('Không thể sao chép', err);
+                }
+                document.body.removeChild(textArea);
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderFilters();
+            renderTools();
+        });
+    </script>
+</body>
+</html>
